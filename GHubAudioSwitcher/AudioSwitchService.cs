@@ -61,6 +61,7 @@ public sealed class AudioSwitchService : IDisposable
             if (current?.Id == headset.Id)
             {
                 _logger.LogInformation("'{Headset}' is already the default device — skipping switch", headset.FullName);
+                SetDefaultCommunications(headset);
                 return;
             }
 
@@ -70,6 +71,7 @@ public sealed class AudioSwitchService : IDisposable
                 current?.FullName ?? "none", headset.FullName);
 
             headset.SetAsDefault();
+            SetDefaultCommunications(headset);
         }
         catch (Exception ex)
         {
@@ -111,6 +113,7 @@ public sealed class AudioSwitchService : IDisposable
 
             _logger.LogInformation("Headset off — reverting default playback to '{Device}'", previous.FullName);
             previous.SetAsDefault();
+            SetDefaultCommunications(previous);
             _previousDeviceId = null;
         }
         catch (Exception ex)
@@ -121,6 +124,18 @@ public sealed class AudioSwitchService : IDisposable
         {
             _lock.Release();
         }
+    }
+
+    // Discord's "Default" output follows the Windows default communications device,
+    // which SetAsDefault() does not change.
+    private void SetDefaultCommunications(CoreAudioDevice device)
+    {
+        if (device.IsDefaultCommunicationsDevice) return;
+
+        if (device.SetAsDefaultCommunications())
+            _logger.LogInformation("Default communications device set to '{Device}'", device.FullName);
+        else
+            _logger.LogWarning("Could not set default communications device to '{Device}'", device.FullName);
     }
 
     // Called at startup: if the headset is already the default, seed _previousDeviceId
